@@ -1,0 +1,778 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kitty Run 🐱</title>
+<style>
+:root {
+  --pink:#ff75ae;
+  --gold:#ffd166;
+  --blue:#83d9ff;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  padding:16px;
+  font-family:system-ui,sans-serif;
+  color:white;
+  background:radial-gradient(circle at top,#6252a0,#211b42 65%,#111326);
+}
+.game-wrap { width:min(100%,520px); }
+.top {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin-bottom:12px;
+}
+h1 { margin:0; font-size:clamp(25px,6vw,36px); }
+h1 span { color:#8ee3ff; }
+.subtitle { margin:3px 0 0; color:#e0dcf5; font-size:13px; }
+.pill {
+  background:#ffffff17;
+  border:1px solid #ffffff2b;
+  border-radius:999px;
+  padding:8px 12px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.stage {
+  position:relative;
+  overflow:hidden;
+  border:2px solid #ffffff40;
+  border-radius:24px;
+  box-shadow:0 22px 65px #0007;
+  background:#152d35;
+}
+canvas {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:420 / 650;
+  touch-action:none;
+}
+.hud {
+  position:absolute;
+  inset:14px 14px auto;
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  pointer-events:none;
+}
+.hud-box {
+  min-width:83px;
+  padding:8px 11px;
+  border-radius:14px;
+  background:#17172dbb;
+  border:1px solid #ffffff25;
+  backdrop-filter:blur(8px);
+}
+.hud small {
+  display:block;
+  color:#d7d2ec;
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:1px;
+}
+.hud strong { font-size:19px; }
+.overlay {
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  background:linear-gradient(#17142c55,#17142cbb);
+}
+.panel {
+  max-width:320px;
+  width:100%;
+  text-align:center;
+  padding:24px 20px;
+  border-radius:24px;
+  border:1px solid #ffffff45;
+  background:#201a35ef;
+  box-shadow:0 15px 40px #0005;
+}
+.emoji { font-size:48px; }
+.panel h2 { margin:8px 0; font-size:28px; }
+.panel p { color:#e4def7; line-height:1.5; font-size:14px; }
+button {
+  cursor:pointer;
+  border:0;
+  color:#2c1832;
+  font-weight:900;
+  font-size:16px;
+  padding:13px 22px;
+  border-radius:999px;
+  background:linear-gradient(135deg,#8ee3ff,#ffb4d5,#ffd166);
+  box-shadow:0 5px 0 #956baf;
+}
+button:active { transform:translateY(3px); box-shadow:0 2px 0 #956baf; }
+.controls {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+.controls span {
+  color:#e0dbf7;
+  background:#ffffff10;
+  border:1px solid #ffffff1c;
+  border-radius:999px;
+  padding:7px 10px;
+  font-size:12px;
+}
+.footer { text-align:center; color:#d0c9eb; font-size:12px; margin-top:12px; }
+.hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main class="game-wrap">
+  <div class="top">
+    <div>
+      <h1>🐱 <span>Kitty</span> Run</h1>
+      <p class="subtitle">A magical adventure with your little cat 🤍</p>
+    </div>
+    <div class="pill">🏆 <span id="bestTop">Best: 0</span></div>
+  </div>
+
+  <section class="stage">
+    <canvas id="game" width="420" height="650" aria-label="White boy cat running game"></canvas>
+
+    <div class="hud">
+      <div class="hud-box">
+        <small>Distance</small>
+        <strong id="score">0</strong>
+      </div>
+      <div class="hud-box">
+        <small>Sweet coins</small>
+        <strong>🪙 <span id="coins">0</span></strong>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="panel">
+        <div class="emoji">🐱🤍</div>
+        <h2>Ready, Player?</h2>
+        <p>Help our little white kitty run through the magical jungle! Dodge obstacles, jump, slide and collect shiny coins.</p>
+        <button id="startBtn">Let's Run! ✨</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endOverlay">
+      <div class="panel">
+        <div class="emoji" id="endEmoji">🐱💗</div>
+        <h2 id="endTitle">Amazing Run!</h2>
+        <p id="endText"></p>
+        <button id="againBtn">Run Again 🤍</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <span>⬅️ ➡️ Move</span>
+    <span>⬆️ Jump</span>
+    <span>⬇️ Slide</span>
+    <span>📱 Swipe</span>
+  </div>
+  <div class="footer">Keep running, little kitty! 🐾</div>
+</main>
+
+<script>
+(() => {
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+const $ = id => document.getElementById(id);
+
+let running = false;
+let last = 0;
+let time = 0;
+let distance = 0;
+let coins = 0;
+let speed = 260;
+
+let obstacles = [];
+let pickups = [];
+let particles = [];
+let spawnTimer = 0;
+let coinTimer = 0;
+let best = 0;
+
+try {
+  best = Number(localStorage.getItem('kittyRunBest') || 0);
+} catch(e) {}
+
+$('bestTop').textContent = 'Best: ' + best;
+
+const laneX = [145,210,275];
+const horizon = 125;
+
+const player = {
+  lane:1,
+  x:210,
+  y:520,
+  jump:0,
+  slide:0
+};
+
+function reset() {
+  running = true;
+  last = 0;
+  time = 0;
+  distance = 0;
+  coins = 0;
+  speed = 260;
+  obstacles = [];
+  pickups = [];
+  particles = [];
+  spawnTimer = .8;
+  coinTimer = .6;
+
+  player.lane = 1;
+  player.x = laneX[1];
+  player.jump = 0;
+  player.slide = 0;
+
+  $('score').textContent = '0';
+  $('coins').textContent = '0';
+  $('startOverlay').classList.add('hidden');
+  $('endOverlay').classList.add('hidden');
+
+  requestAnimationFrame(loop);
+}
+
+function roundedRect(x,y,w,h,r,fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(x,y,w,h,r);
+  ctx.fill();
+}
+
+function background() {
+  const sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#70d6ff');
+  sky.addColorStop(.25,'#c8f7dc');
+  sky.addColorStop(.65,'#8de0a1');
+  sky.addColorStop(1,'#236b54');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0,0,W,H);
+
+  ctx.fillStyle = '#5ca78b';
+  ctx.beginPath();
+  ctx.moveTo(0,210);
+  for(let x=0;x<=W;x+=35) {
+    ctx.lineTo(x,175+Math.sin(x*.025)*22+Math.cos(x*.06)*12);
+  }
+  ctx.lineTo(W,330);
+  ctx.lineTo(0,330);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff1a8';
+  ctx.beginPath();
+  ctx.arc(325,78,31,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#b98b60';
+  ctx.beginPath();
+  ctx.moveTo(95,horizon);
+  ctx.lineTo(325,horizon);
+  ctx.lineTo(455,H);
+  ctx.lineTo(-35,H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#d9b17c';
+  ctx.beginPath();
+  ctx.moveTo(113,horizon);
+  ctx.lineTo(307,horizon);
+  ctx.lineTo(390,H);
+  ctx.lineTo(30,H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#f5dfb1';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(95,horizon);
+  ctx.lineTo(-35,H);
+  ctx.moveTo(325,horizon);
+  ctx.lineTo(455,H);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#fff0c4aa';
+  ctx.lineWidth = 3;
+  for(let i=0;i<9;i++) {
+    let z = ((i/9+(time*speed/900)%1)%1);
+    let y = horizon+z*z*(H-horizon);
+    let half = (y-horizon)*.32;
+    for(let lane=1;lane<=2;lane++) {
+      let x = W/2+(lane-1.5)*2*half;
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.lineTo(x,y+5+z*18);
+      ctx.stroke();
+    }
+  }
+
+  for(let i=0;i<7;i++) {
+    const y = ((i*112+time*speed*.55)%(H+100))-30;
+    const size = 18+y*.025;
+    ctx.fillStyle = i%2 ? '#286d4f' : '#347c56';
+    ctx.beginPath();
+    ctx.ellipse(i%2 ? W-12 : 12,y,size*.65,size,i%2 ? -.5 : .5,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function project(lane,depth) {
+  const z = Math.max(0,Math.min(1,depth));
+  const y = horizon+z*z*(H-horizon);
+  const center = W/2+(lane-1)*z*130;
+  return {x:center,y:y,scale:.18+z*1.15};
+}
+
+function drawCoin(c) {
+  const p = project(c.lane,c.depth);
+  const r = 11*p.scale;
+  ctx.save();
+  ctx.translate(p.x,p.y-22*p.scale);
+  ctx.scale(.8+Math.abs(Math.sin(time*8+c.phase))*.2,1);
+  ctx.fillStyle = '#ffcf42';
+  ctx.strokeStyle = '#fff2a1';
+  ctx.lineWidth = 3*p.scale;
+  ctx.beginPath();
+  ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fff3b0';
+  ctx.font = `bold ${r*1.2}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('★',0,1);
+  ctx.restore();
+}
+
+function drawObstacle(o) {
+  const p = project(o.lane,o.depth);
+  const s = p.scale;
+  ctx.save();
+  ctx.translate(p.x,p.y);
+
+  if(o.type === 'rock') {
+    ctx.fillStyle = '#6e6677';
+    ctx.beginPath();
+    ctx.moveTo(-19*s,0);
+    ctx.lineTo(-14*s,-20*s);
+    ctx.lineTo(0,-30*s);
+    ctx.lineTo(18*s,-18*s);
+    ctx.lineTo(23*s,0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#a49aab';
+    ctx.beginPath();
+    ctx.moveTo(-12*s,-18*s);
+    ctx.lineTo(0,-27*s);
+    ctx.lineTo(6*s,-16*s);
+    ctx.closePath();
+    ctx.fill();
+  } else if(o.type === 'log') {
+    roundedRect(-23*s,-25*s,46*s,25*s,7*s,'#86512e');
+    ctx.strokeStyle = '#d39a5c';
+    ctx.lineWidth = 3*s;
+    ctx.beginPath();
+    ctx.ellipse(-16*s,-12*s,4*s,8*s,0,0,Math.PI*2);
+    ctx.stroke();
+  } else {
+    roundedRect(-20*s,-58*s,40*s,58*s,8*s,'#dc6a79');
+    ctx.fillStyle = '#ffd0a6';
+    ctx.beginPath();
+    ctx.arc(0,-43*s,8*s,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#5c426a';
+    ctx.fillRect(-13*s,-28*s,26*s,5*s);
+  }
+  ctx.restore();
+}
+
+function drawPlayer() {
+  player.x = laneX[player.lane];
+
+  const lift = player.jump > 0
+    ? Math.sin((1-player.jump/.85)*Math.PI)*90
+    : 0;
+  const slide = player.slide > 0;
+  const px = player.x;
+  const py = player.y-lift;
+
+  ctx.fillStyle = '#183b2b55';
+  ctx.beginPath();
+  ctx.ellipse(px,player.y+5,slide ? 26 : 21,8,0,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(px,py);
+  if(slide) ctx.translate(0,15);
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(12,-25);
+  ctx.quadraticCurveTo(40,-53+Math.sin(time*10)*9,28,-72+Math.sin(time*10)*9);
+  ctx.stroke();
+
+  ctx.fillStyle = '#dceeff';
+  ctx.beginPath();
+  ctx.arc(28,-72+Math.sin(time*10)*9,5,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  const run = Math.sin(time*15)*5;
+  ctx.beginPath();
+  if(slide) {
+    ctx.moveTo(-8,-18);
+    ctx.lineTo(-20,-3);
+    ctx.moveTo(8,-18);
+    ctx.lineTo(20,-3);
+  } else {
+    ctx.moveTo(-8,-20);
+    ctx.lineTo(-10+run,-3);
+    ctx.moveTo(8,-20);
+    ctx.lineTo(10-run,-3);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = '#dceeff';
+  ctx.beginPath();
+  ctx.ellipse(-12,-3,9,5,0,0,Math.PI*2);
+  ctx.ellipse(12,-3,9,5,0,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(-18,-51,36,34,13);
+  ctx.fill();
+
+  ctx.fillStyle = '#d8efff';
+  ctx.beginPath();
+  ctx.ellipse(0,-34,10,12,0,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#59baff';
+  ctx.beginPath();
+  ctx.moveTo(-4,-49);
+  ctx.lineTo(-14,-56);
+  ctx.lineTo(-14,-43);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(4,-49);
+  ctx.lineTo(14,-56);
+  ctx.lineTo(14,-43);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.arc(0,-49,4,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0,-65,22,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-18,-78);
+  ctx.lineTo(-23,-103);
+  ctx.lineTo(-5,-88);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(18,-78);
+  ctx.lineTo(23,-103);
+  ctx.lineTo(5,-88);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#ffb3d1';
+  ctx.beginPath();
+  ctx.moveTo(-17,-84);
+  ctx.lineTo(-20,-96);
+  ctx.lineTo(-9,-87);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(17,-84);
+  ctx.lineTo(20,-96);
+  ctx.lineTo(9,-87);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#318bdb';
+  ctx.beginPath();
+  ctx.arc(-8,-66,3.3,0,Math.PI*2);
+  ctx.arc(8,-66,3.3,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(-9,-67,1.2,0,Math.PI*2);
+  ctx.arc(7,-67,1.2,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffc0d8';
+  ctx.beginPath();
+  ctx.arc(-14,-57,4,0,Math.PI*2);
+  ctx.arc(14,-57,4,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ff91b8';
+  ctx.beginPath();
+  ctx.moveTo(-3,-58);
+  ctx.lineTo(3,-58);
+  ctx.lineTo(0,-54);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#a34d66';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0,-54);
+  ctx.quadraticCurveTo(-5,-48,-9,-53);
+  ctx.moveTo(0,-54);
+  ctx.quadraticCurveTo(5,-48,9,-53);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#b6a0ad';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-15,-57);
+  ctx.lineTo(-29,-60);
+  ctx.moveTo(-15,-53);
+  ctx.lineTo(-29,-51);
+  ctx.moveTo(15,-57);
+  ctx.lineTo(29,-60);
+  ctx.moveTo(15,-53);
+  ctx.lineTo(29,-51);
+  ctx.stroke();
+
+  ctx.fillStyle = '#59baff';
+  ctx.beginPath();
+  ctx.arc(11,-84,5,0,Math.PI*2);
+  ctx.arc(19,-84,5,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.arc(15,-84,3,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function burst(x,y,color) {
+  for(let i=0;i<12;i++) {
+    particles.push({
+      x,y,
+      vx:(Math.random()-.5)*180,
+      vy:(Math.random()-.8)*160,
+      life:.65,
+      color,
+      size:2+Math.random()*3
+    });
+  }
+}
+
+function drawParticles(dt) {
+  particles.forEach(p=>{
+    p.x += p.vx*dt;
+    p.y += p.vy*dt;
+    p.vy += 180*dt;
+    p.life -= dt;
+    ctx.globalAlpha = Math.max(0,p.life*2);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  particles = particles.filter(p=>p.life>0);
+}
+
+function endGame() {
+  running = false;
+  const score = Math.floor(distance);
+
+  if(score>best) {
+    best = score;
+    try { localStorage.setItem('kittyRunBest',best); } catch(e) {}
+    $('bestTop').textContent = 'Best: '+best;
+  }
+
+  $('endEmoji').textContent = score>250 ? '👑🐱' : score>100 ? '🌟🐾' : '🤍🐱';
+  $('endTitle').textContent = score>250 ? 'King of the Jungle!' : score>100 ? 'Amazing Run!' : 'Good Try, Kitty!';
+  $('endText').textContent = `Our little kitty ran ${score} metres and collected ${coins} sweet coins! You did amazing! 🤍`;
+  $('endOverlay').classList.remove('hidden');
+}
+
+function loop(now) {
+  if(!running) return;
+
+  const dt = Math.min((now-(last||now))/1000,.04);
+  last = now;
+  time += dt;
+  speed = Math.min(440,260+time*3.1);
+  distance += dt*(speed/11);
+
+  if(player.jump>0) player.jump = Math.max(0,player.jump-dt);
+  if(player.slide>0) player.slide = Math.max(0,player.slide-dt);
+
+  spawnTimer -= dt;
+  coinTimer -= dt;
+
+  if(spawnTimer<=0) {
+    obstacles.push({
+      lane:Math.floor(Math.random()*3),
+      depth:0,
+      type:['rock','log','sign'][Math.floor(Math.random()*3)],
+      hit:false
+    });
+    spawnTimer = Math.max(.65,1.25-time*.005)+Math.random()*.25;
+  }
+
+  if(coinTimer<=0) {
+    const lane = Math.floor(Math.random()*3);
+    for(let i=0;i<4;i++) {
+      pickups.push({
+        lane,
+        depth:-i*.105,
+        phase:Math.random()*6,
+        got:false
+      });
+    }
+    coinTimer = .95+Math.random()*.7;
+  }
+
+  background();
+
+  obstacles.forEach(o=>o.depth += dt*(speed/470));
+  pickups.forEach(c=>c.depth += dt*(speed/470));
+
+  for(const c of pickups) {
+    if(!c.got && c.depth>.82 && c.depth<.98 && c.lane===player.lane) {
+      c.got = true;
+      coins++;
+      $('coins').textContent = coins;
+      const p = project(c.lane,c.depth);
+      burst(p.x,p.y-25,'#ffdf62');
+      burst(p.x-8,p.y-30,'#ff7cae');
+      burst(p.x+8,p.y-30,'#ffffff');
+    }
+  }
+
+  // Check collision only when the obstacle reaches the cat.
+  // Changing lanes immediately prevents collision if the cat leaves that lane in time.
+  for(const o of obstacles) {
+    if(!o.hit && o.depth>.90 && o.depth<.99 && o.lane===player.lane) {
+      const safeJump = player.jump>.20 && (o.type==='rock'||o.type==='log');
+      const safeSlide = player.slide>.10 && o.type==='sign';
+
+      if(!safeJump && !safeSlide) {
+        o.hit = true;
+        burst(player.x,player.y-20,'#ff7cae');
+        endGame();
+        break;
+      }
+    }
+  }
+
+  obstacles = obstacles.filter(o=>o.depth<1.12);
+  pickups = pickups.filter(c=>c.depth<1.1&&!c.got);
+
+  [...obstacles].sort((a,b)=>a.depth-b.depth).forEach(drawObstacle);
+  [...pickups].sort((a,b)=>a.depth-b.depth).forEach(drawCoin);
+
+  drawPlayer();
+  drawParticles(dt);
+  $('score').textContent = Math.floor(distance);
+
+  if(running) requestAnimationFrame(loop);
+}
+
+function move(dir) {
+  if(!running) return;
+
+  const nextLane = Math.max(0,Math.min(2,player.lane+dir));
+  player.lane = nextLane;
+  player.x = laneX[player.lane];
+}
+
+function jump() {
+  if(running && player.jump<=0 && player.slide<=0) {
+    player.jump = .85;
+  }
+}
+
+function slide() {
+  if(running && player.slide<=0 && player.jump<=0) {
+    player.slide = .75;
+  }
+}
+
+document.addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) {
+    e.preventDefault();
+  }
+  if(e.repeat) return;
+
+  if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a') move(-1);
+  if(e.key==='ArrowRight'||e.key.toLowerCase()==='d') move(1);
+  if(e.key==='ArrowUp'||e.key===' ') jump();
+  if(e.key==='ArrowDown'||e.key.toLowerCase()==='s') slide();
+
+  if(!running&&e.key==='Enter') reset();
+});
+
+let touchX = 0;
+let touchY = 0;
+
+canvas.addEventListener('touchstart',e=>{
+  touchX = e.changedTouches[0].clientX;
+  touchY = e.changedTouches[0].clientY;
+},{passive:true});
+
+canvas.addEventListener('touchend',e=>{
+  const dx = e.changedTouches[0].clientX-touchX;
+  const dy = e.changedTouches[0].clientY-touchY;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<10) return;
+
+  if(Math.abs(dx)>Math.abs(dy)) {
+    move(dx>0?1:-1);
+  } else if(dy<0) {
+    jump();
+  } else {
+    slide();
+  }
+},{passive:true});
+
+$('startBtn').addEventListener('click',reset);
+$('againBtn').addEventListener('click',reset);
+
+background();
+drawPlayer();
+})();
+</script>
+</body>
+</html>
